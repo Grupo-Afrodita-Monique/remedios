@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mis remedios</title>
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mis remedios">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root{
+    --bg:#f4f6f5; --card:#ffffff; --ink:#0f172a; --soft:#64748b;
+    --teal:#0f766e; --teal2:#115e59; --ok:#059669; --warn:#b45309; --bad:#b91c1c;
+    --line:#e2e8e6;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; padding:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
+    font-size:16px; line-height:1.35; padding-bottom:84px;
+  }
+  header{
+    background:linear-gradient(160deg,#0f766e,#134e4a); color:#fff;
+    padding:18px 16px 22px; border-radius:0 0 22px 22px;
+    box-shadow:0 8px 24px rgba(15,118,110,.18);
+  }
+  header h1{margin:0; font-size:1.28rem; letter-spacing:.2px}
+  header p{margin:6px 0 0; font-size:.84rem; opacity:.85}
+  main{padding:16px 14px 0; max-width:640px; margin:0 auto}
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:16px;
+    padding:14px; margin-bottom:12px; box-shadow:0 2px 10px rgba(15,23,42,.04);
+  }
+  .fila{display:flex; align-items:center; gap:10px}
+  .crece{flex:1; min-width:0}
+  .persona{
+    display:inline-block; font-size:.72rem; font-weight:700; letter-spacing:.4px;
+    text-transform:uppercase; color:var(--teal2); background:#ccfbf1;
+    padding:3px 8px; border-radius:999px; margin-bottom:6px;
+  }
+  .nombre{font-size:1.06rem; font-weight:700; margin:0 0 2px}
+  .meta{font-size:.82rem; color:var(--soft)}
+  .prox{
+    margin-top:10px; padding:10px 12px; border-radius:12px; background:#f0fdfa;
+    border:1px solid #99f6e4; font-size:.9rem;
+  }
+  .prox.ahora{background:#fef3c7; border-color:#fcd34d; color:#78350f; font-weight:600}
+  .prox.vencida{background:#fee2e2; border-color:#fca5a5; color:#7f1d1d; font-weight:600}
+  .prox.terminado{background:#f1f5f9; border-color:#e2e8f0; color:#475569}
+  .acciones{display:flex; gap:8px; margin-top:10px; flex-wrap:wrap}
+  button{font:inherit; cursor:pointer; border:none; border-radius:12px; padding:11px 14px; font-weight:700}
+  .b-ok{background:var(--ok); color:#fff; flex:1; min-width:120px}
+  .b-sec{background:#e2e8f0; color:#334155}
+  .b-ghost{background:transparent; color:var(--bad); padding:8px 6px; font-weight:600; font-size:.85rem}
+  .b-link{background:transparent; color:var(--teal2); text-decoration:underline; padding:6px 2px; font-weight:600; font-size:.85rem}
+  h2{font-size:.95rem; text-transform:uppercase; letter-spacing:.6px; color:var(--soft); margin:18px 4px 8px}
+  label{display:block; font-size:.8rem; font-weight:700; color:#334155; margin:12px 0 5px}
+  input,select{
+    width:100%; font:inherit; padding:12px; border-radius:12px; border:1px solid #cbd5e1;
+    background:#fff; color:var(--ink);
+  }
+  input:focus,select:focus{outline:2px solid #99f6e4; border-color:var(--teal)}
+  .dos{display:flex; gap:10px}
+  .dos>div{flex:1}
+  .vacio{text-align:center; color:var(--soft); font-size:.9rem; padding:26px 10px}
+  nav{
+    position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--line);
+    display:flex; padding:8px 6px calc(8px + env(safe-area-inset-bottom)); gap:6px; z-index:20;
+  }
+  nav button{flex:1; background:transparent; color:var(--soft); font-size:.74rem; font-weight:700; padding:8px 4px; border-radius:12px}
+  nav button.act{background:#ccfbf1; color:var(--teal2)}
+  nav .ic{display:block; font-size:1.15rem; margin-bottom:2px}
+  .oculto{display:none !important}
+  .aviso{
+    position:fixed; left:12px; right:12px; bottom:96px; background:#0f172a; color:#fff;
+    padding:12px 14px; border-radius:12px; font-size:.9rem; text-align:center;
+    opacity:0; pointer-events:none; transition:opacity .25s; z-index:30;
+  }
+  .aviso.on{opacity:1}
+  .hist{font-size:.84rem; color:#475569; border-top:1px dashed var(--line); margin-top:10px; padding-top:8px}
+  .hist b{color:var(--ink)}
+  .pill{font-size:.72rem; font-weight:700; padding:2px 8px; border-radius:999px; background:#e2e8f0; color:#334155}
+  .pill.ok{background:#d1fae5; color:#065f46}
+  .pill.sal{background:#fef3c7; color:#92400e}
+  #alarma{
+    position:fixed; inset:0; background:rgba(15,23,42,.92); color:#fff; z-index:60;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:24px; text-align:center; gap:14px;
+  }
+  #alarma .big{font-size:1.5rem; font-weight:800}
+  #alarma .sub{font-size:1rem; opacity:.85}
+  #alarma button{width:100%; max-width:320px; padding:16px; font-size:1.05rem}
+  .nota{font-size:.78rem; color:var(--soft); margin:8px 4px 0}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>💊 Mis remedios</h1>
+  <p id="sub">Cargá un remedio y te aviso a horario</p>
+</header>
+
+<main>
+  <!-- ===== HOY ===== -->
+  <section id="v-hoy">
+    <h2>Próximas tomas</h2>
+    <div id="proximas"></div>
+    <div class="card">
+      <div class="fila">
+        <div class="crece">
+          <div class="nombre" style="font-size:.98rem">Avisos en el teléfono</div>
+          <div class="meta" id="estado-avisos">Sin activar</div>
+        </div>
+        <button class="b-sec" id="btn-permiso">Activar</button>
+      </div>
+      <p class="nota">Con los avisos activados, la app te suena y vibra aunque estés en otra pestaña. Si además querés que suene con la app cerrada, bajá el calendario y sumalo a tu calendario del teléfono.</p>
+    </div>
+    <h2>Calendario</h2>
+    <div class="card">
+      <div class="meta">Bajá todas las tomas como eventos con alarma para el calendario del teléfono.</div>
+      <div class="acciones">
+        <button class="b-ok" id="btn-ics-todo">⬇️ Bajar calendario</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== REMEDIOS ===== -->
+  <section id="v-remedios" class="oculto">
+    <h2>Remedios cargados</h2>
+    <div id="lista"></div>
+  </section>
+
+  <!-- ===== NUEVO ===== -->
+  <section id="v-nuevo" class="oculto">
+    <h2>Nuevo remedio</h2>
+    <div class="card">
+      <label for="f-nombre">Qué remedio</label>
+      <input id="f-nombre" type="text" placeholder="Ej: Amoxicilina 500" autocomplete="off">
+
+      <label for="f-dosis">Cuánto por toma (opcional)</label>
+      <input id="f-dosis" type="text" placeholder="Ej: 1 comprimido" autocomplete="off">
+
+      <label for="f-persona">Quién lo toma</label>
+      <input id="f-persona" type="text" placeholder="Ej: Ricardo" autocomplete="off" list="personas">
+      <datalist id="personas"></datalist>
+
+      <div class="dos">
+        <div>
+          <label for="f-cada">Cada cuántas horas</label>
+          <input id="f-cada" type="number" min="1" max="72" step="1" value="8" inputmode="numeric">
+        </div>
+        <div>
+          <label for="f-dias">Por cuántos días</label>
+          <input id="f-dias" type="number" min="1" max="365" step="1" value="7" inputmode="numeric">
+        </div>
+      </div>
+
+      <label for="f-primera">Primera toma</label>
+      <input id="f-primera" type="datetime-local">
+
+      <div class="acciones" style="margin-top:16px">
+        <button class="b-ok" id="btn-guardar">Guardar y generar alarmas</button>
+      </div>
+      <div class="acciones">
+        <button class="b-link" id="btn-cancelar">Cancelar</button>
+      </div>
+      <p class="nota" id="vista-previa">Te voy a avisar en cada toma y vas a poder marcar tomado o salteado.</p>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button id="n-hoy" class="act"><span class="ic">⏰</span>Hoy</button>
+  <button id="n-remedios"><span class="ic">💊</span>Remedios</button>
+  <button id="n-nuevo"><span class="ic">➕</span>Nuevo</button>
+</nav>
+
+<div class="aviso" id="aviso"></div>
+<div id="alarma" class="oculto"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var K_MEDS = 'remedios_meds';
+  var K_TOMAS = 'remedios_tomas';
+  var SYNC_API = 'https://fable-2525a21e.base44.app/functions/remediosSync';
+
+  var meds = [];
+  var tomas = [];
+  var alarmaActual = null;
+  var _nubeTimer = null, _nubeUltimo = '';
+
+  // ---------- utilidades ----------
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function uid() { return 'm' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36); }
+  function avisar(txt, ms) {
+    var a = $('aviso');
+    a.textContent = txt;
+    a.classList.add('on');
+    clearTimeout(a._t);
+    a._t = setTimeout(function () { a.classList.remove('on'); }, ms || 2600);
+  }
+  function dos(n) { return String(n).padStart(2, '0'); }
+  function hora(ts) {
+    var d = new Date(ts);
+    return dos(d.getHours()) + ':' + dos(d.getMinutes());
+  }
+  function fechaCorta(ts) {
+    var d = new Date(ts);
+    return dos(d.getDate()) + '/' + dos(d.getMonth() + 1);
+  }
+  function cuando(ts, ahora) {
+    var dif = ts - ahora;
+    var abs = Math.abs(dif);
+    var h = Math.floor(abs / 3600000);
+    var m = Math.round((abs % 3600000) / 60000);
+    var txt = h > 0 ? (h + ' h ' + m + ' min') : (m + ' min');
+    if (abs < 60000) return 'ahora';
+    return dif > 0 ? ('en ' + txt) : ('hace ' + txt);
+  }
+  function mismoDia(a, b) {
+    var x = new Date(a), y = new Date(b);
+    return x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth() && x.getDate() === y.getDate();
+  }
+  function etiquetaDia(ts, ahora) {
+    if (mismoDia(ts, ahora)) return 'hoy ' + hora(ts);
+    var man = new Date(ahora).getTime() + 86400000;
+    if (mismoDia(ts, man)) return 'mañana ' + hora(ts);
+    return fechaCorta(ts) + ' ' + hora(ts);
+  }
+
+  // ---------- guardado local ----------
+  function guardarLocal() {
+    try {
+      localStorage.setItem(K_MEDS, JSON.stringify(meds));
+      localStorage.setItem(K_TOMAS, JSON.stringify(tomas));
+      return true;
+    } catch (e) { avisar('No se pudo guardar en el teléfono'); return false; }
+  }
+  function cargarLocal() {
+    try { meds = JSON.parse(localStorage.getItem(K_MEDS) || '[]') || []; } catch (e) { meds = []; }
+    try { tomas = JSON.parse(localStorage.getItem(K_TOMAS) || '[]') || []; } catch (e) { tomas = []; }
+    if (!Array.isArray(meds)) meds = [];
+    if (!Array.isArray(tomas)) tomas = [];
+  }
+
+  // ---------- cálculo de tomas ----------
+  function totalTomas(m) {
+    var porDia = 24 / Number(m.cadaHoras || 1);
+    return Math.max(1, Math.round(Number(m.dias || 1) * porDia));
+  }
+  function slotsDe(m) {
+    var ini = new Date(m.inicio).getTime();
+    if (!isFinite(ini)) return [];
+    var paso = Number(m.cadaHoras) * 3600000;
+    var total = totalTomas(m);
+    var out = [];
+    for (var i = 0; i < total; i++) out.push(ini + i * paso);
+    return out;
+  }
+  function tomaDe(medId, slot) {
+    for (var i = 0; i < tomas.length; i++) {
+      if (tomas[i].medId === medId && Math.abs(tomas[i].slot - slot) < 60000) return tomas[i];
+    }
+    return null;
+  }
+  function proximaDe(m, ahora) {
+    var slots = slotsDe(m);
+    for (var i = 0; i < slots.length; i++) {
+      if (!tomaDe(m.id, slots[i])) return slots[i];
+    }
+    return null;
+  }
+  function pendientes(ahora) {
+    var out = [];
+    meds.forEach(function (m) {
+      var p = proximaDe(m, ahora);
+      if (p !== null) out.push({ med: m, slot: p });
+    });
+    out.sort(function (a, b) { return a.slot - b.slot; });
+    return out;
+  }
+  function tomadasDe(medId) {
+    return tomas.filter(function (t) { return t.medId === medId; });
+  }
+
+  // ---------- pintado ----------
+  function pintarProximas() {
+    var cont = $('proximas');
+    var ahora = Date.now();
+    var lista = pendientes(ahora);
+    if (!meds.length) {
+      cont.innerHTML = '<div class="card"><div class="vacio">Todavía no cargaste ningún remedio.<br>Tocá <b>Nuevo</b> para empezar.</div></div>';
+      return;
+    }
+    if (!lista.length) {
+      cont.innerHTML = '<div class="card"><div class="vacio">No hay tomas pendientes. 👌</div></div>';
+      return;
+    }
+    cont.innerHTML = lista.slice(0, 12).map(function (x) {
+      var m = x.med;
+      var clase = '', txt = '';
+      if (x.slot <= ahora) { clase = ' vencida'; txt = '⏰ Toma pendiente de las ' + hora(x.slot) + ' (' + cuando(x.slot, ahora) + ')'; }
+      else if (x.slot - ahora < 3600000) { clase = ' ahora'; txt = '⏳ Próxima: ' + etiquetaDia(x.slot, ahora) + ' (' + cuando(x.slot, ahora) + ')'; }
+      else { txt = '🗓 ' + etiquetaDia(x.slot, ahora) + ' (' + cuando(x.slot, ahora) + ')'; }
+      return '<div class="card">' +
+        '<span class="persona">' + esc(m.persona || 'Sin nombre') + '</span>' +
+        '<div class="nombre">' + esc(m.nombre) + (m.dosis ? ' <span class="meta">· ' + esc(m.dosis) + '</span>' : '') + '</div>' +
+        '<div class="meta">Cada ' + m.cadaHoras + ' h · ' + m.dias + ' día' + (Number(m.dias) === 1 ? '' : 's') + ' · ' + tomadasDe(m.id).length + ' de ' + totalTomas(m) + ' tomas hechas</div>' +
+        '<div class="prox' + clase + '">' + txt + '</div>' +
+        '<div class="acciones">' +
+          '<button class="b-ok" data-tomar="' + esc(m.id) + '">✅ Tomado</button>' +
+          '<button class="b-sec" data-saltear="' + esc(m.id) + '">Saltar</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function pintarRemedios() {
+    var cont = $('lista');
+    if (!meds.length) {
+      cont.innerHTML = '<div class="card"><div class="vacio">Nada cargado todavía.</div></div>';
+      return;
+    }
+    var ahora = Date.now();
+    cont.innerHTML = meds.map(function (m) {
+      var p = proximaDe(m, ahora);
+      var hechas = tomadasDe(m.id).length;
+      var total = totalTomas(m);
+      var hist = tomadasDe(m.id).sort(function (a, b) { return b.slot - a.slot; }).slice(0, 6).map(function (t) {
+        return '<div>' + fechaCorta(t.slot) + ' ' + hora(t.slot) + ' · <b>' + (t.estado === 'tomado' ? 'tomado' : 'salteado') + '</b></div>';
+      }).join('');
+      return '<div class="card">' +
+        '<span class="persona">' + esc(m.persona || 'Sin nombre') + '</span>' +
+        '<div class="nombre">' + esc(m.nombre) + '</div>' +
+        '<div class="meta">' + (m.dosis ? esc(m.dosis) + ' · ' : '') + 'cada ' + m.cadaHoras + ' h · ' + m.dias + ' día' + (Number(m.dias) === 1 ? '' : 's') + '</div>' +
+        '<div class="prox' + (p === null ? ' terminado' : '') + '">' +
+          (p === null ? '✔ Tratamiento terminado' : 'Próxima: ' + etiquetaDia(p, ahora) + ' · ' + hechas + '/' + total) +
+        '</div>' +
+        '<div class="acciones">' +
+          '<button class="b-sec" data-ics="' + esc(m.id) + '">📅 Calendario</button>' +
+          '<button class="b-ghost" data-borrar="' + esc(m.id) + '">Borrar</button>' +
+        '</div>' +
+        (hist ? '<div class="hist">' + hist + '</div>' : '') +
+      '</div>';
+    }).join('');
+  }
+
+  function refrescar() {
+    pintarProximas();
+    pintarRemedios();
+    var personas = {};
+    meds.forEach(function (m) { if (m.persona) personas[m.persona] = 1; });
+    $('personas').innerHTML = Object.keys(personas).map(function (p) {
+      return '<option value="' + esc(p) + '"></option>';
+    }).join('');
+  }
+
+  // ---------- alta ----------
+  function valorPrimeraPorDefecto() {
+    var d = new Date(Date.now() + 5 * 60000);
+    d.setSeconds(0, 0);
+    return d.getFullYear() + '-' + dos(d.getMonth() + 1) + '-' + dos(d.getDate()) + 'T' + dos(d.getHours()) + ':' + dos(d.getMinutes());
+  }
+  function actualizarVistaPrevia() {
+    var cada = Number($('f-cada').value) || 0;
+    var dias = Number($('f-dias').value) || 0;
+    var el = $('vista-previa');
+    if (!cada || !dias) { el.textContent = 'Completá cada cuántas horas y por cuántos días.'; return; }
+    var total = Math.max(1, Math.round(dias * 24 / cada));
+    el.textContent = 'Son ' + total + ' tomas, una cada ' + cada + ' horas durante ' + dias + ' día' + (dias === 1 ? '' : 's') + '.';
+  }
+  function guardarMed() {
+    var nombre = $('f-nombre').value.trim();
+    var dosis = $('f-dosis').value.trim();
+    var persona = $('f-persona').value.trim();
+    var cada = Number($('f-cada').value);
+    var dias = Number($('f-dias').value);
+    var primera = $('f-primera').value;
+
+    if (!nombre) { avisar('Poné qué remedio es'); $('f-nombre').focus(); return; }
+    if (!persona) { avisar('Poné quién lo toma'); $('f-persona').focus(); return; }
+    if (!cada || cada < 1 || cada > 72) { avisar('Las horas tienen que ser entre 1 y 72'); return; }
+    if (!dias || dias < 1 || dias > 365) { avisar('Los días tienen que ser entre 1 y 365'); return; }
+    if (!primera) { avisar('Elegí la hora de la primera toma'); return; }
+
+    var m = {
+      id: uid(),
+      nombre: nombre,
+      dosis: dosis,
+      persona: persona,
+      cadaHoras: cada,
+      dias: dias,
+      inicio: new Date(primera).toISOString(),
+      creado: new Date().toISOString()
+    };
+    meds.push(m);
+    guardarLocal();
+    pedirPermisoSiHaceFalta();
+    $('f-nombre').value = '';
+    $('f-dosis').value = '';
+    $('f-primera').value = valorPrimeraPorDefecto();
+    actualizarVistaPrevia();
+    refrescar();
+    ir('hoy');
+    var total = totalTomas(m);
+    avisar('Listo: ' + total + ' tomas de ' + nombre + ' para ' + persona);
+    programarSubidaNube();
+    chequearAlarmas();
+  }
+
+  // ---------- registro de tomas ----------
+  function registrar(medId, estado) {
+    var m = porId(medId);
+    if (!m) return;
+    var ahora = Date.now();
+    var slot = proximaDe(m, ahora);
+    if (slot === null) { avisar('Ese remedio ya terminó'); return; }
+    tomas.push({ id: uid(), medId: medId, slot: slot, estado: estado, registrado: new Date().toISOString() });
+    guardarLocal();
+    refrescar();
+    cerrarAlarma();
+    avisar(estado === 'tomado' ? 'Anotado: tomado a las ' + hora(slot) : 'Anotado: salteado ' + hora(slot));
+    programarSubidaNube();
+  }
+  function porId(id) {
+    for (var i = 0; i < meds.length; i++) if (meds[i].id === id) return meds[i];
+    return null;
+  }
+  function borrarMed(id) {
+    var m = porId(id);
+    if (!m) return;
+    if (!confirm('¿Borrar ' + m.nombre + ' y su historial?')) return;
+    meds = meds.filter(function (x) { return x.id !== id; });
+    tomas = tomas.filter(function (t) { return t.medId !== id; });
+    guardarLocal();
+    refrescar();
+    avisar('Borrado');
+    programarSubidaNube();
+  }
+
+  // ---------- alarmas ----------
+  var audioCtx = null;
+  function sonar(veces) {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      var n = veces || 3;
+      for (var i = 0; i < n; i++) {
+        var t0 = audioCtx.currentTime + i * 0.45;
+        var osc = audioCtx.createOscillator();
+        var gan = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, t0);
+        gan.gain.setValueAtTime(0.0001, t0);
+        gan.gain.exponentialRampToValueAtTime(0.28, t0 + 0.03);
+        gan.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.32);
+        osc.connect(gan); gan.connect(audioCtx.destination);
+        osc.start(t0); osc.stop(t0 + 0.35);
+      }
+    } catch (e) {}
+  }
+  function vibrar() { try { if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 300]); } catch (e) {} }
+
+  function pedirPermisoSiHaceFalta() {
+    try {
+      if (!('Notification' in window)) return;
+      if (Notification.permission === 'default') Notification.requestPermission().then(pintarEstadoAvisos);
+    } catch (e) {}
+  }
+  function pintarEstadoAvisos() {
+    var el = $('estado-avisos'), b = $('btn-permiso');
+    if (!('Notification' in window)) { el.textContent = 'Este navegador no permite avisos'; b.classList.add('oculto'); return; }
+    if (Notification.permission === 'granted') { el.textContent = 'Activados: suena y vibra en cada toma'; b.classList.add('oculto'); }
+    else if (Notification.permission === 'denied') { el.textContent = 'Bloqueados. Activalos en los ajustes del navegador'; b.classList.add('oculto'); }
+    else { el.textContent = 'Sin activar'; b.classList.remove('oculto'); }
+  }
+  function notificar(m, slot) {
+    try {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      new Notification('💊 ' + m.nombre, {
+        body: (m.persona ? m.persona + ': ' : '') + 'toma de las ' + hora(slot) + (m.dosis ? ' · ' + m.dosis : ''),
+        tag: 'remedio-' + m.id,
+        requireInteraction: true
+      });
+    } catch (e) {}
+  }
+
+  function abrirAlarma(m, slot) {
+    if (alarmaActual && alarmaActual.medId === m.id && alarmaActual.slot === slot) return;
+    alarmaActual = { medId: m.id, slot: slot };
+    sonar(3); vibrar(); notificar(m, slot);
+    var el = $('alarma');
+    el.classList.remove('oculto');
+    el.innerHTML =
+      '<div style="font-size:3rem">💊</div>' +
+      '<div class="big">' + esc(m.nombre) + '</div>' +
+      '<div class="sub">' + esc(m.persona || '') + (m.dosis ? ' · ' + esc(m.dosis) : '') + '</div>' +
+      '<div class="sub">Toma de las ' + hora(slot) + '</div>' +
+      '<button class="b-ok" id="al-ok">✅ Ya la tomó</button>' +
+      '<button class="b-sec" id="al-sal">Saltar esta toma</button>' +
+      '<button class="b-link" style="color:#cbd5e1" id="al-ver">Ver la app</button>';
+    $('al-ok').onclick = function () { registrar(m.id, 'tomado'); };
+    $('al-sal').onclick = function () { registrar(m.id, 'salteado'); };
+    $('al-ver').onclick = function () { cerrarAlarma(); };
+    try { window.focus(); } catch (e) {}
+  }
+  function cerrarAlarma() {
+    alarmaActual = null;
+    var el = $('alarma');
+    el.classList.add('oculto');
+    el.innerHTML = '';
+  }
+
+  function chequearAlarmas() {
+    var ahora = Date.now();
+    var lista = pendientes(ahora);
+    if (!lista.length) { if (alarmaActual) cerrarAlarma(); return; }
+    var x = lista[0];
+    // avisa cuando la toma ya venció (o le falta menos de 1 minuto)
+    if (x.slot - ahora <= 60000) {
+      abrirAlarma(x.med, x.slot);
+    } else if (alarmaActual) {
+      cerrarAlarma();
+    }
+  }
+
+  // ---------- calendario .ics ----------
+  function icsFecha(ts) {
+    var d = new Date(ts);
+    return d.getUTCFullYear() + dos(d.getUTCMonth() + 1) + dos(d.getUTCDate()) + 'T' +
+           dos(d.getUTCHours()) + dos(d.getUTCMinutes()) + '00Z';
+  }
+  function icsTexto(soloMed) {
+    var lineas = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Mis remedios//ES',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'X-WR-CALNAME:Mis remedios'
+    ];
+    var lista = soloMed ? [soloMed] : meds;
+    lista.forEach(function (m) {
+      slotsDe(m).forEach(function (slot) {
+        var titulo = '💊 ' + m.nombre + (m.persona ? ' · ' + m.persona : '');
+        lineas.push('BEGIN:VEVENT');
+        lineas.push('UID:' + m.id + '-' + slot + '@mis-remedios');
+        lineas.push('DTSTAMP:' + icsFecha(Date.now()));
+        lineas.push('DTSTART:' + icsFecha(slot));
+        lineas.push('DTEND:' + icsFecha(slot + 15 * 60000));
+        lineas.push('SUMMARY:' + titulo.replace(/[,;]/g, ' '));
+        if (m.dosis) lineas.push('DESCRIPTION:' + String(m.dosis).replace(/[,;]/g, ' '));
+        lineas.push('BEGIN:VALARM');
+        lineas.push('TRIGGER:PT0M');
+        lineas.push('ACTION:DISPLAY');
+        lineas.push('DESCRIPTION:' + titulo.replace(/[,;]/g, ' '));
+        lineas.push('END:VALARM');
+        lineas.push('END:VEVENT');
+      });
+    });
+    lineas.push('END:VCALENDAR');
+    return lineas.join('\r\n') + '\r\n';
+  }
+  function bajarICS(soloMed) {
+    var texto = icsTexto(soloMed);
+    var nombre = soloMed ? ('remedios-' + soloMed.nombre.replace(/[^\w]+/g, '-').toLowerCase() + '.ics') : 'mis-remedios.ics';
+    try {
+      var blob = new Blob([texto], { type: 'text/calendar;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = nombre;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      avisar('Calendario descargado: ' + nombre, 3200);
+    } catch (e) { avisar('No se pudo bajar el calendario'); }
+  }
+
+  // ---------- nube ----------
+  function nubePayload() { return { meds: meds, tomas: tomas }; }
+  function programarSubidaNube() {
+    if (!meds.length) return;
+    clearTimeout(_nubeTimer);
+    _nubeTimer = setTimeout(function () { subirNube(true); }, 3000);
+  }
+  function subirNube(silencioso) {
+    var payload = nubePayload();
+    var texto = JSON.stringify(payload);
+    if (texto === _nubeUltimo) return;
+    fetch(SYNC_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'set', datos: payload })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d && d.ok) { _nubeUltimo = texto; }
+      else if (!silencioso) avisar('No se pudo guardar en la nube');
+    }).catch(function () { if (!silencioso) avisar('Sin conexión'); });
+  }
+  function bajarNube(forzar) {
+    if (forzar && !confirm('Traer de la nube y reemplazar lo de este teléfono.\n\n¿Seguir?')) return Promise.resolve(false);
+    return fetch(SYNC_API + '?t=' + Date.now(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'get' })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.ok || !d.datos) return false;
+      meds = Array.isArray(d.datos.meds) ? d.datos.meds : [];
+      tomas = Array.isArray(d.datos.tomas) ? d.datos.tomas : [];
+      guardarLocal();
+      _nubeUltimo = JSON.stringify(nubePayload());
+      refrescar();
+      if (forzar) avisar('Bajado de la nube');
+      return true;
+    }).catch(function () { return false; });
+  }
+
+  // ---------- navegación ----------
+  function ir(v) {
+    ['hoy', 'remedios', 'nuevo'].forEach(function (x) {
+      $('v-' + x).classList.toggle('oculto', x !== v);
+      $('n-' + x).classList.toggle('act', x === v);
+    });
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- eventos ----------
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t) return;
+    var b;
+    if ((b = t.closest('[data-tomar]'))) { registrar(b.getAttribute('data-tomar'), 'tomado'); return; }
+    if ((b = t.closest('[data-saltear]'))) { registrar(b.getAttribute('data-saltear'), 'salteado'); return; }
+    if ((b = t.closest('[data-borrar]'))) { borrarMed(b.getAttribute('data-borrar')); return; }
+    if ((b = t.closest('[data-ics]'))) { bajarICS(porId(b.getAttribute('data-ics'))); return; }
+  });
+  $('n-hoy').onclick = function () { ir('hoy'); };
+  $('n-remedios').onclick = function () { ir('remedios'); };
+  $('n-nuevo').onclick = function () { ir('nuevo'); };
+  $('btn-guardar').onclick = guardarMed;
+  $('btn-cancelar').onclick = function () { ir('hoy'); };
+  $('btn-ics-todo').onclick = function () {
+    if (!meds.length) { avisar('Primero cargá un remedio'); return; }
+    bajarICS(null);
+  };
+  $('btn-permiso').onclick = function () {
+    pedirPermisoSiHaceFalta();
+    setTimeout(pintarEstadoAvisos, 400);
+  };
+  $('f-cada').oninput = actualizarVistaPrevia;
+  $('f-dias').oninput = actualizarVistaPrevia;
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) { refrescar(); chequearAlarmas(); }
+  });
+
+  // ---------- arranque ----------
+  cargarLocal();
+  $('f-primera').value = valorPrimeraPorDefecto();
+  actualizarVistaPrevia();
+  pintarEstadoAvisos();
+  refrescar();
+  ir('hoy');
+
+  if (!meds.length) {
+    bajarNube(false);
+  } else {
+    programarSubidaNube();
+  }
+
+  setInterval(function () { chequearAlarmas(); }, 15000);
+  setInterval(function () { refrescar(); }, 60000);
+  setTimeout(chequearAlarmas, 800);
+
+  if ('serviceWorker' in navigator) {
+    try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
+  }
+
+  // para pruebas automáticas
+  window.__remedios = {
+    meds: function () { return meds; },
+    tomas: function () { return tomas; },
+    ics: function () { return icsTexto(null); },
+    agregar: guardarMed,
+    proxima: function (id) { var m = porId(id); return m ? proximaDe(m, Date.now()) : null; },
+    totalTomas: totalTomas
+  };
+})();
+</script>
+</body>
+</html>
