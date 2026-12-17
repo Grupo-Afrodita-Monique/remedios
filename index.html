@@ -96,6 +96,10 @@
   #alarma .sub{font-size:1rem; opacity:.85}
   #alarma button{width:100%; max-width:320px; padding:16px; font-size:1.05rem}
   .nota{font-size:.78rem; color:var(--soft); margin:8px 4px 0}
+  .foto-med{display:block;width:100%;height:120px;object-fit:cover;border-radius:12px;background:#e6efec;margin:0 0 10px}
+  .foto-med-grande{display:block;width:100%;max-height:200px;object-fit:contain;border-radius:14px;background:#f1f5f4;margin:0 0 10px}
+  .foto-preview{display:none;width:100%;max-height:160px;object-fit:contain;border-radius:12px;background:#f1f5f4;margin-top:8px}
+  .foto-preview.ver{display:block}
 </style>
 </head>
 <body>
@@ -169,6 +173,11 @@
 
       <label for="f-primera">Primera toma</label>
       <input id="f-primera" type="datetime-local">
+
+      <label for="f-foto">Foto del remedio (opcional)</label>
+      <input id="f-foto" type="file" accept="image/*" capture="environment">
+      <img id="f-foto-preview" class="foto-preview" alt="">
+      <p class="nota">Con la foto lo reconocés de un vistazo en la lista y en la alarma.</p>
 
       <div class="acciones" style="margin-top:16px">
         <button class="b-ok" id="btn-guardar">Guardar y generar alarmas</button>
@@ -303,6 +312,55 @@
   }
 
   // ---------- pintado ----------
+  var fotoNueva = '';
+  function achicarImagen(file, cb) {
+    try {
+      var lector = new FileReader();
+      lector.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var max = 700;
+            var w = img.width, hh = img.height;
+            if (w > hh && w > max) { hh = Math.round(hh * max / w); w = max; }
+            else if (hh >= w && hh > max) { w = Math.round(w * max / hh); hh = max; }
+            var c = document.createElement('canvas');
+            c.width = w; c.height = hh;
+            c.getContext('2d').drawImage(img, 0, 0, w, hh);
+            cb(c.toDataURL('image/jpeg', 0.72));
+          } catch (e) { cb(String(lector.result || '')); }
+        };
+        img.onerror = function () { cb(''); };
+        img.src = String(lector.result || '');
+      };
+      lector.onerror = function () { cb(''); };
+      lector.readAsDataURL(file);
+    } catch (e) { cb(''); }
+  }
+  function bloqueFotoMed(m) {
+    if (!m || !m.foto) return '';
+    return '<img class="foto-med" src="' + m.foto + '" alt="' + esc(m.nombre || '') + '">';
+  }
+  function cambiarFoto(medId) {
+    var inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'image/*';
+    inp.setAttribute('capture', 'environment');
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0];
+      if (!f) return;
+      achicarImagen(f, function (data) {
+        var m = porId(medId);
+        if (!m || !data) { avisar('No se pudo usar esa foto'); return; }
+        m.foto = data;
+        guardarLocal();
+        refrescar();
+        programarSubidaNube();
+        avisar('Foto actualizada');
+      });
+    };
+    inp.click();
+  }
   function pintarProximas() {
     var cont = $('proximas');
     var ahora = Date.now();
@@ -322,13 +380,16 @@
       else if (x.slot - ahora < 3600000) { clase = ' ahora'; txt = '⏳ Próxima: ' + etiquetaDia(x.slot, ahora) + ' (' + cuando(x.slot, ahora) + ')'; }
       else { txt = '🗓 ' + etiquetaDia(x.slot, ahora) + ' (' + cuando(x.slot, ahora) + ')'; }
       return '<div class="card">' +
+        bloqueFotoMed(m) +
         '<span class="persona">' + esc(m.persona || 'Sin nombre') + '</span>' +
         '<div class="nombre">' + esc(m.nombre) + (m.dosis ? ' <span class="meta">· ' + esc(m.dosis) + '</span>' : '') + '</div>' +
         '<div class="meta">Cada ' + m.cadaHoras + ' h · ' + m.dias + ' día' + (Number(m.dias) === 1 ? '' : 's') + ' · ' + tomadasDe(m.id).length + ' de ' + totalTomas(m) + ' tomas hechas</div>' +
         '<div class="prox' + clase + '">' + txt + '</div>' +
         '<div class="acciones">' +
-          '<button class="b-ok" data-tomar="' + esc(m.id) + '">✅ Tomado</button>' +
-          '<button class="b-sec" data-saltear="' + esc(m.id) + '">Saltar</button>' +
+          (x.slot <= ahora
+            ? '<button class="b-ok" data-tomar="' + esc(m.id) + '">✅ Tomado</button>' +
+              '<button class="b-sec" data-saltear="' + esc(m.id) + '">Saltar</button>'
+            : '<span class="meta">Se habilita el ' + fechaCorta(x.slot) + ' a las ' + hora(x.slot) + '</span>') +
         '</div>' +
       '</div>';
     }).join('');
@@ -346,9 +407,13 @@
       var hechas = tomadasDe(m.id).length;
       var total = totalTomas(m);
       var hist = tomadasDe(m.id).sort(function (a, b) { return b.slot - a.slot; }).slice(0, 6).map(function (t) {
-        return '<div>' + fechaCorta(t.slot) + ' ' + hora(t.slot) + ' · <b>' + (t.estado === 'tomado' ? 'tomado' : 'salteado') + '</b></div>';
+        return '<div style="display:flex;align-items:center;gap:8px">' +
+          '<span style="flex:1">' + fechaCorta(t.slot) + ' ' + hora(t.slot) + ' · <b>' + (t.estado === 'tomado' ? 'tomado' : 'salteado') + '</b></span>' +
+          '<button class="b-ghost" data-deshacer="' + esc(t.id) + '" style="padding:2px 10px;font-size:.78rem">↺ deshacer</button>' +
+        '</div>';
       }).join('');
       return '<div class="card">' +
+        bloqueFotoMed(m) +
         '<span class="persona">' + esc(m.persona || 'Sin nombre') + '</span>' +
         '<div class="nombre">' + esc(m.nombre) + '</div>' +
         '<div class="meta">' + (m.dosis ? esc(m.dosis) + ' · ' : '') + 'cada ' + m.cadaHoras + ' h · ' + m.dias + ' día' + (Number(m.dias) === 1 ? '' : 's') + '</div>' +
@@ -356,6 +421,7 @@
           (p === null ? '✔ Tratamiento terminado' : 'Próxima: ' + etiquetaDia(p, ahora) + ' · ' + hechas + '/' + total) +
         '</div>' +
         '<div class="acciones">' +
+          '<button class="b-sec" data-foto="' + esc(m.id) + '">📷 ' + (m.foto ? 'Cambiar foto' : 'Poner foto') + '</button>' +
           '<button class="b-sec" data-ics="' + esc(m.id) + '">📅 Calendario</button>' +
           '<button class="b-ghost" data-borrar="' + esc(m.id) + '">Borrar</button>' +
         '</div>' +
@@ -410,13 +476,16 @@
       cadaHoras: cada,
       dias: dias,
       inicio: new Date(primera).toISOString(),
-      creado: new Date().toISOString()
+      creado: new Date().toISOString(),
+      foto: fotoNueva || ''
     };
     meds.push(m);
     guardarLocal();
     pedirPermisoSiHaceFalta();
     $('f-nombre').value = '';
     $('f-dosis').value = '';
+    fotoNueva = '';
+    try { $('f-foto').value = ''; $('f-foto-preview').classList.remove('ver'); $('f-foto-preview').src = ''; } catch (e) {}
     $('f-primera').value = valorPrimeraPorDefecto();
     actualizarVistaPrevia();
     refrescar();
@@ -427,6 +496,23 @@
     chequearAlarmas();
   }
 
+  function engancharFotoFormulario() {
+    var inp = $('f-foto');
+    if (!inp) return;
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0];
+      if (!f) { fotoNueva = ''; $('f-foto-preview').classList.remove('ver'); return; }
+      achicarImagen(f, function (data) {
+        fotoNueva = data || '';
+        var prev = $('f-foto-preview');
+        if (prev) {
+          if (fotoNueva) { prev.src = fotoNueva; prev.classList.add('ver'); }
+          else { prev.classList.remove('ver'); }
+        }
+      });
+    };
+  }
+
   // ---------- registro de tomas ----------
   function registrar(medId, estado) {
     var m = porId(medId);
@@ -434,12 +520,24 @@
     var ahora = Date.now();
     var slot = proximaDe(m, ahora);
     if (slot === null) { avisar('Ese remedio ya terminó'); return; }
+    if (slot > ahora) { avisar('Todavía no es la hora: la toma es a las ' + hora(slot) + ' del ' + fechaCorta(slot), 4000); return; }
     tomas.push({ id: uid(), medId: medId, slot: slot, estado: estado, registrado: new Date().toISOString() });
     guardarLocal();
     refrescar();
     cerrarAlarma();
     avisar(estado === 'tomado' ? 'Anotado: tomado a las ' + hora(slot) : 'Anotado: salteado ' + hora(slot));
     programarSubidaNube();
+  }
+  function deshacerToma(tomaId) {
+    var t = null;
+    for (var i = 0; i < tomas.length; i++) if (tomas[i].id === tomaId) t = tomas[i];
+    if (!t) return;
+    if (!confirm('¿Deshacer la toma del ' + fechaCorta(t.slot) + ' a las ' + hora(t.slot) + '?\nVuelve a quedar pendiente.')) return;
+    tomas = tomas.filter(function (x) { return x.id !== tomaId; });
+    guardarLocal();
+    refrescar();
+    programarSubidaNube();
+    avisar('Deshecha: esa toma vuelve a quedar pendiente');
   }
   function porId(id) {
     for (var i = 0; i < meds.length; i++) if (meds[i].id === id) return meds[i];
@@ -511,7 +609,7 @@
     var el = $('alarma');
     el.classList.remove('oculto');
     el.innerHTML =
-      '<div style="font-size:3rem">💊</div>' +
+      (m.foto ? '<img class="foto-med-grande" src="' + m.foto + '" alt="">' : '<div style="font-size:3rem">💊</div>') +
       '<div class="big">' + esc(m.nombre) + '</div>' +
       '<div class="sub">' + esc(m.persona || '') + (m.dosis ? ' · ' + esc(m.dosis) : '') + '</div>' +
       '<div class="sub">Toma de las ' + hora(slot) + '</div>' +
@@ -648,6 +746,8 @@
     var b;
     if ((b = t.closest('[data-tomar]'))) { registrar(b.getAttribute('data-tomar'), 'tomado'); return; }
     if ((b = t.closest('[data-saltear]'))) { registrar(b.getAttribute('data-saltear'), 'salteado'); return; }
+    if ((b = t.closest('[data-foto]'))) { cambiarFoto(b.getAttribute('data-foto')); return; }
+    if ((b = t.closest('[data-deshacer]'))) { deshacerToma(b.getAttribute('data-deshacer')); return; }
     if ((b = t.closest('[data-borrar]'))) { borrarMed(b.getAttribute('data-borrar')); return; }
     if ((b = t.closest('[data-ics]'))) { bajarICS(porId(b.getAttribute('data-ics'))); return; }
   });
@@ -716,6 +816,8 @@
       avisar(esIOS ? 'Tocá Compartir y elegí "Agregar a pantalla de inicio"' : 'Abrí el menú del navegador y elegí "Instalar app"', 4500);
     };
   })();
+
+  engancharFotoFormulario();
 
   if ('serviceWorker' in navigator) {
     try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
