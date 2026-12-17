@@ -1071,9 +1071,14 @@
   // ---------- navegación ----------
   function ir(v) {
     ['hoy', 'remedios', 'clinica', 'consulta', 'nuevo'].forEach(function (x) {
-      $('v-' + x).classList.toggle('oculto', x !== v);
-      $('n-' + x).classList.toggle('act', x === v);
+      var sec = $('v-' + x);
+      if (sec) sec.classList.toggle('oculto', x !== v);
+      var bot = $('n-' + x);
+      if (bot) bot.classList.toggle('act', x === v);
     });
+    // el formulario de consulta se marca como parte de Historia
+    var bc = $('n-clinica');
+    if (bc) bc.classList.toggle('act', v === 'clinica' || v === 'consulta');
     window.scrollTo(0, 0);
   }
 
@@ -1096,6 +1101,7 @@
   });
   $('n-hoy').onclick = function () { ir('hoy'); };
   $('n-remedios').onclick = function () { ir('remedios'); };
+  $('n-clinica').onclick = function () { ir('clinica'); };
   $('n-nuevo').onclick = function () { ir('nuevo'); };
   $('btn-guardar').onclick = guardarMed;
   $('btn-cancelar').onclick = function () { resetForm(); ir('hoy'); };
