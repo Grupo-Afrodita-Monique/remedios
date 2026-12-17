@@ -158,7 +158,7 @@
 
   <!-- ===== NUEVO ===== -->
   <section id="v-nuevo" class="oculto">
-    <h2>Nuevo remedio</h2>
+    <h2 id="titulo-nuevo">Nuevo remedio</h2>
     <div class="card">
       <label for="f-nombre">Qué remedio</label>
       <input id="f-nombre" type="text" placeholder="Ej: Amoxicilina 500" autocomplete="off">
@@ -431,6 +431,7 @@
           (p === null ? '✔ Tratamiento terminado' : 'Próxima: ' + etiquetaDia(p, ahora) + ' · ' + hechas + '/' + total) +
         '</div>' +
         '<div class="acciones">' +
+          '<button class="b-sec" data-editar="' + esc(m.id) + '">✏️ Editar</button>' +
           '<button class="b-sec" data-foto="' + esc(m.id) + '">📷 ' + (m.foto ? 'Cambiar foto' : 'Poner foto') + '</button>' +
           '<button class="b-sec" data-ics="' + esc(m.id) + '">📅 Calendario</button>' +
           '<button class="b-ghost" data-borrar="' + esc(m.id) + '">Borrar</button>' +
@@ -450,7 +451,44 @@
     }).join('');
   }
 
-  // ---------- alta ----------
+  // ---------- alta / edicion ----------
+  var editandoId = null;
+  function aLocalInput(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return valorPrimeraPorDefecto();
+    return d.getFullYear() + '-' + dos(d.getMonth() + 1) + '-' + dos(d.getDate()) + 'T' + dos(d.getHours()) + ':' + dos(d.getMinutes());
+  }
+  function resetForm() {
+    editandoId = null;
+    $('f-nombre').value = '';
+    $('f-dosis').value = '';
+    fotoNueva = '';
+    try { $('f-foto').value = ''; $('f-foto-preview').classList.remove('ver'); $('f-foto-preview').src = ''; } catch (e) {}
+    $('f-primera').value = valorPrimeraPorDefecto();
+    var t = $('titulo-nuevo'); if (t) t.textContent = 'Nuevo remedio';
+    var b = $('btn-guardar'); if (b) b.textContent = 'Guardar y generar alarmas';
+    actualizarVistaPrevia();
+  }
+  function editarMed(id) {
+    var m = porId(id);
+    if (!m) return;
+    editandoId = id;
+    $('f-nombre').value = m.nombre || '';
+    $('f-dosis').value = m.dosis || '';
+    $('f-persona').value = m.persona || '';
+    $('f-cada').value = m.cadaHoras || 8;
+    $('f-dias').value = m.dias || 7;
+    $('f-primera').value = aLocalInput(m.inicio);
+    fotoNueva = m.foto || '';
+    try {
+      if (fotoNueva) { $('f-foto-preview').src = fotoNueva; $('f-foto-preview').classList.add('ver'); }
+      else { $('f-foto-preview').classList.remove('ver'); $('f-foto-preview').src = ''; $('f-foto').value = ''; }
+    } catch (e) {}
+    var t = $('titulo-nuevo'); if (t) t.textContent = 'Editar ' + (m.nombre || 'remedio');
+    var b = $('btn-guardar'); if (b) b.textContent = 'Guardar cambios y recalcular';
+    actualizarVistaPrevia();
+    ir('nuevo');
+  }
   function valorPrimeraPorDefecto() {
     var d = new Date(Date.now() + 5 * 60000);
     d.setSeconds(0, 0);
@@ -478,6 +516,27 @@
     if (!dias || dias < 1 || dias > 365) { avisar('Los días tienen que ser entre 1 y 365'); return; }
     if (!primera) { avisar('Elegí la hora de la primera toma'); return; }
 
+    if (editandoId) {
+      var med = porId(editandoId);
+      if (med) {
+        med.nombre = nombre;
+        med.dosis = dosis;
+        med.persona = persona;
+        med.cadaHoras = cada;
+        med.dias = dias;
+        med.inicio = new Date(primera).toISOString();
+        if (fotoNueva) med.foto = fotoNueva;
+        guardarLocal();
+        resetForm();
+        refrescar();
+        ir('hoy');
+        avisar('Horario actualizado: ' + totalTomas(med) + ' tomas, la primera ' + hora(new Date(med.inicio).getTime()));
+        programarSubidaNube();
+        chequearAlarmas();
+      }
+      return;
+    }
+
     var m = {
       id: uid(),
       nombre: nombre,
@@ -492,12 +551,7 @@
     meds.push(m);
     guardarLocal();
     pedirPermisoSiHaceFalta();
-    $('f-nombre').value = '';
-    $('f-dosis').value = '';
-    fotoNueva = '';
-    try { $('f-foto').value = ''; $('f-foto-preview').classList.remove('ver'); $('f-foto-preview').src = ''; } catch (e) {}
-    $('f-primera').value = valorPrimeraPorDefecto();
-    actualizarVistaPrevia();
+    resetForm();
     refrescar();
     ir('hoy');
     var total = totalTomas(m);
@@ -722,6 +776,18 @@
       else if (!silencioso) avisar('No se pudo guardar en la nube');
     }).catch(function () { if (!silencioso) avisar('Sin conexión'); });
   }
+  function fusionarNube(datos) {
+    var mNube = Array.isArray(datos.meds) ? datos.meds : [];
+    var tNube = Array.isArray(datos.tomas) ? datos.tomas : [];
+    var porMed = {};
+    meds.forEach(function (m) { if (m && m.id) porMed[m.id] = m; });
+    mNube.forEach(function (m) { if (m && m.id) porMed[m.id] = m; });
+    meds = Object.keys(porMed).map(function (k) { return porMed[k]; });
+    var porToma = {};
+    tomas.forEach(function (t) { if (t && t.id) porToma[t.id] = t; });
+    tNube.forEach(function (t) { if (t && t.id && !porToma[t.id]) porToma[t.id] = t; });
+    tomas = Object.keys(porToma).map(function (k) { return porToma[k]; });
+  }
   function bajarNube(forzar) {
     if (forzar && !confirm('Traer de la nube y reemplazar lo de este teléfono.\n\n¿Seguir?')) return Promise.resolve(false);
     return fetch(SYNC_API + '?t=' + Date.now(), {
@@ -730,13 +796,12 @@
       body: JSON.stringify({ action: 'get' })
     }).then(function (r) { return r.json(); }).then(function (d) {
       if (!d || !d.ok || !d.datos) return false;
-      meds = Array.isArray(d.datos.meds) ? d.datos.meds : [];
-      tomas = Array.isArray(d.datos.tomas) ? d.datos.tomas : [];
+      fusionarNube(d.datos);
       guardarLocal();
       _nubeUltimo = JSON.stringify(nubePayload());
       refrescar();
       pintarEstadoNube('Bajado de la nube ' + new Date().toLocaleTimeString() + ' · ' + meds.length + ' remedios');
-      if (forzar) avisar('Bajado de la nube');
+      avisar('Combinado con la nube: ' + meds.length + ' remedios, ' + tomas.length + ' tomas');
       return true;
     }).catch(function () { return false; });
   }
@@ -772,6 +837,7 @@
     if ((b = t.closest('[data-saltear]'))) { registrar(b.getAttribute('data-saltear'), 'salteado'); return; }
     if ((b = t.closest('[data-foto]'))) { cambiarFoto(b.getAttribute('data-foto')); return; }
     if ((b = t.closest('[data-deshacer]'))) { deshacerToma(b.getAttribute('data-deshacer')); return; }
+    if ((b = t.closest('[data-editar]'))) { editarMed(b.getAttribute('data-editar')); return; }
     if ((b = t.closest('[data-borrar]'))) { borrarMed(b.getAttribute('data-borrar')); return; }
     if ((b = t.closest('[data-ics]'))) { bajarICS(porId(b.getAttribute('data-ics'))); return; }
   });
@@ -779,7 +845,7 @@
   $('n-remedios').onclick = function () { ir('remedios'); };
   $('n-nuevo').onclick = function () { ir('nuevo'); };
   $('btn-guardar').onclick = guardarMed;
-  $('btn-cancelar').onclick = function () { ir('hoy'); };
+  $('btn-cancelar').onclick = function () { resetForm(); ir('hoy'); };
   $('btn-ics-todo').onclick = function () {
     if (!meds.length) { avisar('Primero cargá un remedio'); return; }
     bajarICS(null);
@@ -854,7 +920,9 @@
     ics: function () { return icsTexto(null); },
     agregar: guardarMed,
     proxima: function (id) { var m = porId(id); return m ? proximaDe(m, Date.now()) : null; },
-    totalTomas: totalTomas
+    totalTomas: totalTomas,
+    editar: editarMed,
+    fusionar: fusionarNube
   };
 })();
 </script>
