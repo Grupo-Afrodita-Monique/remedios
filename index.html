@@ -101,6 +101,12 @@
   .foto-preview{display:none;width:100%;max-height:160px;object-fit:contain;border-radius:12px;background:#f1f5f4;margin-top:8px}
   .foto-preview.ver{display:block}
   h1 .logo{width:36px;height:36px;border-radius:10px;vertical-align:-9px;margin-right:9px;box-shadow:0 2px 8px rgba(11,18,32,.25)}
+  .chips{display:flex; gap:8px; overflow-x:auto; padding:2px 0 12px; scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto; padding:9px 14px; border-radius:999px; border:1px solid var(--line); background:#fff; color:var(--ink); font-weight:700; font-size:.86rem; cursor:pointer}
+  .chip.act{background:var(--teal); border-color:var(--teal); color:#fff}
+  .indic{margin-top:8px; padding:10px 12px; border-left:3px solid var(--teal); background:#f0f7f5; border-radius:8px; font-size:.92rem; line-height:1.35}
+  textarea{width:100%; font:inherit; font-size:1rem; padding:12px; border:1px solid var(--line); border-radius:12px; background:#fff; color:var(--ink); resize:vertical}
 </style>
 </head>
 <body>
@@ -198,11 +204,67 @@
       <p class="nota" id="vista-previa">Te voy a avisar en cada toma y vas a poder marcar tomado o salteado.</p>
     </div>
   </section>
+  <!-- ===== HISTORIA CLINICA ===== -->
+  <section id="v-clinica" class="oculto">
+    <h2>Historia clínica</h2>
+    <div class="chips" id="clinica-personas"></div>
+    <div id="clinica-lista"></div>
+    <div class="card" style="margin-top:12px">
+      <div class="acciones">
+        <button class="b-ok" id="btn-nueva-consulta">➕ Nueva consulta</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== CONSULTA ===== -->
+  <section id="v-consulta" class="oculto">
+    <h2 id="titulo-consulta">Nueva consulta</h2>
+    <div class="card">
+      <label for="c-persona">Quién fue atendido</label>
+      <input id="c-persona" type="text" list="personas" placeholder="Ej: Santiago" autocomplete="off">
+
+      <label for="c-fecha">Fecha</label>
+      <input id="c-fecha" type="date">
+
+      <label for="c-lugar">Lugar</label>
+      <input id="c-lugar" type="text" placeholder="Ej: Hospital Pediátrico Claudio Zin" autocomplete="off">
+
+      <label for="c-area">Área o especialidad</label>
+      <input id="c-area" type="text" placeholder="Ej: Odontología" autocomplete="off">
+
+      <label for="c-prof">Profesional</label>
+      <input id="c-prof" type="text" placeholder="Ej: Dra. Marianela López" autocomplete="off">
+
+      <div class="dos">
+        <div>
+          <label for="c-mn">Matrícula nacional</label>
+          <input id="c-mn" type="text" inputmode="numeric" placeholder="38228">
+        </div>
+        <div>
+          <label for="c-mp">Matrícula provincial</label>
+          <input id="c-mp" type="text" inputmode="numeric" placeholder="15523">
+        </div>
+      </div>
+
+      <label for="c-motivo">Motivo o diagnóstico</label>
+      <textarea id="c-motivo" rows="3" placeholder="Ej: control odontológico"></textarea>
+
+      <label for="c-indic">Indicaciones y recetas</label>
+      <textarea id="c-indic" rows="4" placeholder="Ej: Ibuprofeno al 4 % cada 6 h"></textarea>
+
+      <div class="acciones" style="margin-top:16px">
+        <button class="b-ok" id="btn-guardar-consulta">Guardar consulta</button>
+      </div>
+      <button class="b-link" id="btn-cancelar-consulta">Cancelar</button>
+    </div>
+  </section>
+
 </main>
 
 <nav>
   <button id="n-hoy" class="act"><span class="ic">⏰</span>Hoy</button>
   <button id="n-remedios"><span class="ic">💊</span>Remedios</button>
+  <button id="n-clinica"><span class="ic">🩺</span>Historia</button>
   <button id="n-nuevo"><span class="ic">➕</span>Nuevo</button>
 </nav>
 
@@ -215,10 +277,18 @@
 
   var K_MEDS = 'remedios_meds';
   var K_TOMAS = 'remedios_tomas';
+  var K_CLINICA = 'remedios_clinica';
+  var K_FAMILIA = 'remedios_familia';
+  var K_BORRADOS = 'remedios_borrados';
   var SYNC_API = 'https://fable-2525a21e.base44.app/functions/remediosSync';
 
   var meds = [];
   var tomas = [];
+  var clinica = [];
+  var familia = [];
+  var borrados = [];
+  var personaSel = '';
+  var consultaEditando = null;
   var alarmaActual = null;
   var _nubeTimer = null, _nubeUltimo = '';
 
@@ -271,12 +341,21 @@
     try {
       localStorage.setItem(K_MEDS, JSON.stringify(meds));
       localStorage.setItem(K_TOMAS, JSON.stringify(tomas));
+      localStorage.setItem(K_CLINICA, JSON.stringify(clinica));
+      localStorage.setItem(K_FAMILIA, JSON.stringify(familia));
+      localStorage.setItem(K_BORRADOS, JSON.stringify(borrados));
       return true;
     } catch (e) { avisar('No se pudo guardar en el teléfono'); return false; }
   }
   function cargarLocal() {
     try { meds = JSON.parse(localStorage.getItem(K_MEDS) || '[]') || []; } catch (e) { meds = []; }
     try { tomas = JSON.parse(localStorage.getItem(K_TOMAS) || '[]') || []; } catch (e) { tomas = []; }
+    try { clinica = JSON.parse(localStorage.getItem(K_CLINICA) || '[]') || []; } catch (e) { clinica = []; }
+    try { familia = JSON.parse(localStorage.getItem(K_FAMILIA) || '[]') || []; } catch (e) { familia = []; }
+    try { borrados = JSON.parse(localStorage.getItem(K_BORRADOS) || '[]') || []; } catch (e) { borrados = []; }
+    if (!Array.isArray(clinica)) clinica = [];
+    if (!Array.isArray(familia)) familia = [];
+    if (!Array.isArray(borrados)) borrados = [];
     if (!Array.isArray(meds)) meds = [];
     if (!Array.isArray(tomas)) tomas = [];
   }
@@ -434,6 +513,7 @@
           '<button class="b-sec" data-editar="' + esc(m.id) + '">✏️ Editar</button>' +
           '<button class="b-sec" data-foto="' + esc(m.id) + '">📷 ' + (m.foto ? 'Cambiar foto' : 'Poner foto') + '</button>' +
           '<button class="b-sec" data-ics="' + esc(m.id) + '">📅 Calendario</button>' +
+          (m.persona ? '<button class="b-sec" data-historia="' + esc(m.persona) + '">🩺 Historia</button>' : '') +
           '<button class="b-ghost" data-borrar="' + esc(m.id) + '">Borrar</button>' +
         '</div>' +
         (hist ? '<div class="hist">' + hist + '</div>' : '') +
@@ -444,6 +524,7 @@
   function refrescar() {
     pintarProximas();
     pintarRemedios();
+    try { pintarClinica(); } catch (e) {}
     var personas = {};
     meds.forEach(function (m) { if (m.persona) personas[m.persona] = 1; });
     $('personas').innerHTML = Object.keys(personas).map(function (p) {
@@ -614,6 +695,7 @@
     if (!confirm('¿Borrar ' + m.nombre + ' y su historial?')) return;
     meds = meds.filter(function (x) { return x.id !== id; });
     tomas = tomas.filter(function (t) { return t.medId !== id; });
+    borrados.push(String(id));
     guardarLocal();
     refrescar();
     avisar('Borrado');
@@ -758,7 +840,7 @@
   }
 
   // ---------- nube ----------
-  function nubePayload() { return { meds: meds, tomas: tomas }; }
+  function nubePayload() { return { meds: meds, tomas: tomas, clinica: clinica, familia: familia, borrados: borrados }; }
   function programarSubidaNube() {
     if (!meds.length) return;
     clearTimeout(_nubeTimer);
@@ -774,7 +856,7 @@
       body: JSON.stringify({ action: 'set', datos: payload })
     }).then(function (r) { return r.json(); }).then(function (d) {
       if (d && d.ok && d.datos) { try { fusionarNube(d.datos); guardarLocal(); refrescar(); } catch (e) {} }
-      if (d && d.ok) { _nubeUltimo = JSON.stringify(nubePayload()); pintarEstadoNube('Guardado en la nube ' + new Date().toLocaleTimeString()); }
+      if (d && d.ok) { if (borrados.length) { borrados = []; guardarLocal(); } _nubeUltimo = JSON.stringify(nubePayload()); pintarEstadoNube('Guardado en la nube ' + new Date().toLocaleTimeString()); }
       else if (!silencioso) avisar('No se pudo guardar en la nube');
     }).catch(function () { if (!silencioso) avisar('Sin conexión'); });
   }
@@ -798,6 +880,17 @@
     tomas.forEach(function (t) { if (t && t.id) porToma[t.id] = t; });
     tNube.forEach(function (t) { if (t && t.id && !porToma[t.id]) porToma[t.id] = t; });
     tomas = Object.keys(porToma).map(function (k) { return porToma[k]; });
+    var cNube = Array.isArray(datos.clinica) ? datos.clinica : [];
+    var porC = {};
+    clinica.forEach(function (c) { if (c && c.id) porC[c.id] = c; });
+    cNube.forEach(function (c) {
+      if (!c || !c.id) return;
+      var prev = porC[c.id];
+      if (!prev || Number(c.actualizado || 0) >= Number(prev.actualizado || 0)) porC[c.id] = c;
+    });
+    clinica = Object.keys(porC).map(function (k) { return porC[k]; }).filter(function (c) { return borrados.indexOf(String(c.id)) < 0; });
+    var fNube = Array.isArray(datos.familia) ? datos.familia : [];
+    fNube.forEach(function (p) { if (p && familia.indexOf(p) < 0) familia.push(p); });
   }
   function bajarNube(forzar) {
     if (forzar && !confirm('Combinar con la nube: trae los horarios y las tomas del servidor, sin borrar las de este teléfono.\n\n¿Seguir?')) return Promise.resolve(false);
@@ -830,9 +923,154 @@
     };
   })();
 
+  // ---------- historia clinica ----------
+  function fechaLarga(iso) {
+    var p = String(iso || '').split('-');
+    if (p.length === 3) return p[2] + '/' + p[1] + '/' + p[0];
+    return String(iso || '');
+  }
+  function hoyISO() {
+    var d = new Date();
+    return d.getFullYear() + '-' + dos(d.getMonth() + 1) + '-' + dos(d.getDate());
+  }
+  function nombresFamilia() {
+    var nombres = {};
+    familia.forEach(function (p) { if (p) nombres[p] = 1; });
+    meds.forEach(function (m) { if (m.persona) nombres[m.persona] = 1; });
+    clinica.forEach(function (c) { if (c.persona) nombres[c.persona] = 1; });
+    return Object.keys(nombres).sort(function (a, b) { return a.localeCompare(b, 'es'); });
+  }
+  function pintarClinica() {
+    var cont = $('clinica-personas');
+    var lista = $('clinica-lista');
+    if (!cont || !lista) return;
+    var nombres = nombresFamilia();
+    if (!personaSel && nombres.length) {
+      var ultima = clinica.slice().sort(function (a, b) { return String(b.fecha).localeCompare(String(a.fecha)); })[0];
+      personaSel = (ultima && ultima.persona) || nombres[0];
+    }
+    cont.innerHTML = nombres.map(function (p) {
+      return '<button class="chip' + (p === personaSel ? ' act' : '') + '" data-persona="' + esc(p) + '">' + esc(p) + '</button>';
+    }).join('');
+    var deLaPersona = clinica.filter(function (c) { return c.persona === personaSel; })
+      .sort(function (a, b) { return String(b.fecha).localeCompare(String(a.fecha)); });
+    if (!deLaPersona.length) {
+      lista.innerHTML = '<div class="card"><div class="vacio">Todavía no hay consultas de ' + esc(personaSel || 'nadie') +
+        '.<br>Tocá <b>Nueva consulta</b> para cargar la primera.</div></div>';
+      return;
+    }
+    lista.innerHTML = deLaPersona.map(function (c) {
+      return '<div class="card">' +
+        '<div class="meta">' + esc(fechaLarga(c.fecha)) + '</div>' +
+        '<div class="nombre">' + esc(c.lugar || 'Sin lugar') + (c.area ? ' · ' + esc(c.area) : '') + '</div>' +
+        (c.profesional ? '<div class="meta">' + esc(c.profesional) + (c.mn ? ' · MN ' + esc(c.mn) : '') + (c.mp ? ' · MP ' + esc(c.mp) : '') + '</div>' : '') +
+        (c.motivo ? '<div style="margin-top:8px">' + esc(c.motivo) + '</div>' : '') +
+        (c.indicaciones ? '<div class="indic">' + esc(c.indicaciones) + '</div>' : '') +
+        '<div class="acciones">' +
+          '<button class="b-sec" data-editar-consulta="' + esc(c.id) + '">✏️ Editar</button>' +
+          '<button class="b-ghost" data-borrar-consulta="' + esc(c.id) + '">Borrar</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+  function nuevaConsulta() {
+    consultaEditando = null;
+    $('titulo-consulta').textContent = 'Nueva consulta';
+    $('c-persona').value = personaSel || '';
+    $('c-fecha').value = hoyISO();
+    ['c-lugar', 'c-area', 'c-prof', 'c-mn', 'c-mp', 'c-motivo', 'c-indic'].forEach(function (k) { $(k).value = ''; });
+    ir('consulta');
+  }
+  function editarConsulta(id) {
+    var c = null;
+    for (var i = 0; i < clinica.length; i++) if (clinica[i].id === id) c = clinica[i];
+    if (!c) return;
+    consultaEditando = id;
+    $('titulo-consulta').textContent = 'Editar consulta';
+    $('c-persona').value = c.persona || '';
+    $('c-fecha').value = c.fecha || hoyISO();
+    $('c-lugar').value = c.lugar || '';
+    $('c-area').value = c.area || '';
+    $('c-prof').value = c.profesional || '';
+    $('c-mn').value = c.mn || '';
+    $('c-mp').value = c.mp || '';
+    $('c-motivo').value = c.motivo || '';
+    $('c-indic').value = c.indicaciones || '';
+    ir('consulta');
+  }
+  function guardarConsulta() {
+    var persona = $('c-persona').value.trim();
+    var fecha = $('c-fecha').value;
+    if (!persona) { avisar('Poné quién fue atendido'); return; }
+    if (!fecha) { avisar('Elegí la fecha de la consulta'); return; }
+    var datos = {
+      persona: persona,
+      fecha: fecha,
+      lugar: $('c-lugar').value.trim(),
+      area: $('c-area').value.trim(),
+      profesional: $('c-prof').value.trim(),
+      mn: $('c-mn').value.trim(),
+      mp: $('c-mp').value.trim(),
+      motivo: $('c-motivo').value.trim(),
+      indicaciones: $('c-indic').value.trim(),
+      actualizado: Date.now()
+    };
+    if (consultaEditando) {
+      for (var i = 0; i < clinica.length; i++) {
+        if (clinica[i].id === consultaEditando) {
+          for (var k in datos) clinica[i][k] = datos[k];
+        }
+      }
+    } else {
+      datos.id = uid();
+      datos.creado = new Date().toISOString();
+      clinica.push(datos);
+    }
+    if (familia.indexOf(persona) < 0) familia.push(persona);
+    personaSel = persona;
+    consultaEditando = null;
+    guardarLocal();
+    refrescar();
+    ir('clinica');
+    avisar('Consulta guardada');
+    programarSubidaNube();
+  }
+  function borrarConsulta(id) {
+    if (!confirm('¿Borrar esta consulta de la historia clínica?')) return;
+    clinica = clinica.filter(function (c) { return c.id !== id; });
+    borrados.push(String(id));
+    guardarLocal();
+    refrescar();
+    avisar('Consulta borrada');
+    programarSubidaNube();
+  }
+  function sembrarClinica() {
+    var hecho = false;
+    try { hecho = localStorage.getItem('remedios_clinica_seed') === '1'; } catch (e) {}
+    if (hecho || clinica.length) return;
+    ['Santiago', 'Paola Galeano', 'Ricardo González', 'Tanya González', 'Bárbara Martínez', 'Nazarena Martínez']
+      .forEach(function (p) { if (familia.indexOf(p) < 0) familia.push(p); });
+    clinica.push({
+      id: 'sem-santiago-2026-12-16',
+      persona: 'Santiago',
+      fecha: '2026-12-16',
+      lugar: 'Hospital Pediátrico Claudio Zin',
+      area: 'Odontología',
+      profesional: 'Dra. Marianela López',
+      mn: '38228',
+      mp: '15523',
+      motivo: 'Atención odontológica',
+      indicaciones: 'Le recetó los remedios que está tomando: Ibuprofeno al 4 % cada 6 horas y Amoxicilina 400 mg + ácido clavulánico 57 mg cada 12 horas.',
+      creado: new Date().toISOString(),
+      actualizado: Date.now()
+    });
+    try { localStorage.setItem('remedios_clinica_seed', '1'); } catch (e) {}
+    guardarLocal();
+  }
+
   // ---------- navegación ----------
   function ir(v) {
-    ['hoy', 'remedios', 'nuevo'].forEach(function (x) {
+    ['hoy', 'remedios', 'clinica', 'consulta', 'nuevo'].forEach(function (x) {
       $('v-' + x).classList.toggle('oculto', x !== v);
       $('n-' + x).classList.toggle('act', x === v);
     });
@@ -851,12 +1089,19 @@
     if ((b = t.closest('[data-editar]'))) { editarMed(b.getAttribute('data-editar')); return; }
     if ((b = t.closest('[data-borrar]'))) { borrarMed(b.getAttribute('data-borrar')); return; }
     if ((b = t.closest('[data-ics]'))) { bajarICS(porId(b.getAttribute('data-ics'))); return; }
+    if ((b = t.closest('[data-persona]'))) { personaSel = b.getAttribute('data-persona'); pintarClinica(); return; }
+    if ((b = t.closest('[data-historia]'))) { personaSel = b.getAttribute('data-historia'); ir('clinica'); return; }
+    if ((b = t.closest('[data-editar-consulta]'))) { editarConsulta(b.getAttribute('data-editar-consulta')); return; }
+    if ((b = t.closest('[data-borrar-consulta]'))) { borrarConsulta(b.getAttribute('data-borrar-consulta')); return; }
   });
   $('n-hoy').onclick = function () { ir('hoy'); };
   $('n-remedios').onclick = function () { ir('remedios'); };
   $('n-nuevo').onclick = function () { ir('nuevo'); };
   $('btn-guardar').onclick = guardarMed;
   $('btn-cancelar').onclick = function () { resetForm(); ir('hoy'); };
+  $('btn-nueva-consulta').onclick = function () { nuevaConsulta(); };
+  $('btn-guardar-consulta').onclick = function () { guardarConsulta(); };
+  $('btn-cancelar-consulta').onclick = function () { consultaEditando = null; ir('clinica'); };
   $('btn-ics-todo').onclick = function () {
     if (!meds.length) { avisar('Primero cargá un remedio'); return; }
     bajarICS(null);
@@ -892,6 +1137,7 @@
 
   // ---------- arranque ----------
   cargarLocal();
+  sembrarClinica();
   $('f-primera').value = valorPrimeraPorDefecto();
   actualizarVistaPrevia();
   pintarEstadoAvisos();
