@@ -525,6 +525,7 @@
         med.cadaHoras = cada;
         med.dias = dias;
         med.inicio = new Date(primera).toISOString();
+        med.configActualizado = Date.now();
         if (fotoNueva) med.foto = fotoNueva;
         guardarLocal();
         resetForm();
@@ -772,7 +773,8 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'set', datos: payload })
     }).then(function (r) { return r.json(); }).then(function (d) {
-      if (d && d.ok) { _nubeUltimo = texto; pintarEstadoNube('Guardado en la nube ' + new Date().toLocaleTimeString()); }
+      if (d && d.ok && d.datos) { try { fusionarNube(d.datos); guardarLocal(); refrescar(); } catch (e) {} }
+      if (d && d.ok) { _nubeUltimo = JSON.stringify(nubePayload()); pintarEstadoNube('Guardado en la nube ' + new Date().toLocaleTimeString()); }
       else if (!silencioso) avisar('No se pudo guardar en la nube');
     }).catch(function () { if (!silencioso) avisar('Sin conexión'); });
   }
@@ -781,7 +783,16 @@
     var tNube = Array.isArray(datos.tomas) ? datos.tomas : [];
     var porMed = {};
     meds.forEach(function (m) { if (m && m.id) porMed[m.id] = m; });
-    mNube.forEach(function (m) { if (m && m.id) porMed[m.id] = m; });
+    mNube.forEach(function (m) {
+      if (!m || !m.id) return;
+      var loc = porMed[m.id];
+      if (!loc) { porMed[m.id] = m; return; }
+      var cl = Number(loc.configActualizado || 0), cn = Number(m.configActualizado || 0);
+      // gana la version mas nueva; si empatan, la de la nube. La foto local se conserva.
+      if (cl > cn) return;
+      var foto = m.foto || loc.foto || '';
+      porMed[m.id] = Object.assign({}, m, { foto: foto });
+    });
     meds = Object.keys(porMed).map(function (k) { return porMed[k]; });
     var porToma = {};
     tomas.forEach(function (t) { if (t && t.id) porToma[t.id] = t; });
@@ -876,7 +887,7 @@
         pintarEstadoNube('Sincronizado con la nube');
       }
       programarSubidaNube();
-    }).catch(function () { programarSubidaNube(); });
+    }).catch(function () { /* sin conexion: no se sube nada para no pisar la nube */ });
   }
 
   // ---------- arranque ----------
