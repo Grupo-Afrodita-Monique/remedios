@@ -100,12 +100,13 @@
   .foto-med-grande{display:block;width:100%;max-height:200px;object-fit:contain;border-radius:14px;background:#f1f5f4;margin:0 0 10px}
   .foto-preview{display:none;width:100%;max-height:160px;object-fit:contain;border-radius:12px;background:#f1f5f4;margin-top:8px}
   .foto-preview.ver{display:block}
+  h1 .logo{width:36px;height:36px;border-radius:10px;vertical-align:-9px;margin-right:9px;box-shadow:0 2px 8px rgba(11,18,32,.25)}
 </style>
 </head>
 <body>
 
 <header>
-  <h1>💊 Mis remedios</h1>
+  <h1><img class="logo" src="icon.svg" alt="Mis remedios"> Mis remedios</h1>
   <p id="sub">Cargá un remedio y te aviso a horario</p>
 </header>
 
@@ -133,9 +134,18 @@
     </div>
     <h2>Calendario</h2>
     <div class="card">
-      <div class="meta">Bajá todas las tomas como eventos con alarma para el calendario del teléfono.</div>
+      <div class="meta">Para que suene con la app cerrada, las alarmas las tiene que disparar el calendario del teléfono.</div>
+      <div class="nota">1. Tocá el botón y bajá el archivo. 2. Abrilo desde las descargas o desde el aviso del navegador. 3. Elegí tu calendario y tocá "Agregar todo".</div>
       <div class="acciones">
         <button class="b-ok" id="btn-ics-todo">⬇️ Bajar calendario</button>
+      </div>
+    </div>
+    <h2>Nube</h2>
+    <div class="card">
+      <div class="meta" id="estado-nube">Cada cambio se guarda solo en la nube. Si cambiás de teléfono o borrás la caché, lo recuperás con "Bajar de la nube".</div>
+      <div class="acciones">
+        <button class="b-sec" id="btn-nube-subir">☁️ Subir ahora</button>
+        <button class="b-sec" id="btn-nube-bajar">⬇️ Bajar de la nube</button>
       </div>
     </div>
   </section>
@@ -702,13 +712,13 @@
   function subirNube(silencioso) {
     var payload = nubePayload();
     var texto = JSON.stringify(payload);
-    if (texto === _nubeUltimo) return;
+    if (texto === _nubeUltimo) { if (!silencioso) avisar('Ya estaba todo guardado en la nube', 2600); return; }
     fetch(SYNC_API, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'set', datos: payload })
     }).then(function (r) { return r.json(); }).then(function (d) {
-      if (d && d.ok) { _nubeUltimo = texto; }
+      if (d && d.ok) { _nubeUltimo = texto; pintarEstadoNube('Guardado en la nube ' + new Date().toLocaleTimeString()); }
       else if (!silencioso) avisar('No se pudo guardar en la nube');
     }).catch(function () { if (!silencioso) avisar('Sin conexión'); });
   }
@@ -725,10 +735,24 @@
       guardarLocal();
       _nubeUltimo = JSON.stringify(nubePayload());
       refrescar();
+      pintarEstadoNube('Bajado de la nube ' + new Date().toLocaleTimeString() + ' · ' + meds.length + ' remedios');
       if (forzar) avisar('Bajado de la nube');
       return true;
     }).catch(function () { return false; });
   }
+
+  function pintarEstadoNube(txt) {
+    var el = document.getElementById('estado-nube');
+    if (el && txt) el.textContent = txt;
+  }
+  (function botonesNube() {
+    var bs = document.getElementById('btn-nube-subir');
+    var bb = document.getElementById('btn-nube-bajar');
+    if (bs) bs.onclick = function () { subirNube(false); };
+    if (bb) bb.onclick = function () {
+      bajarNube(true).then(function (ok) { if (!ok) avisar('No se pudo bajar de la nube', 3000); });
+    };
+  })();
 
   // ---------- navegación ----------
   function ir(v) {
