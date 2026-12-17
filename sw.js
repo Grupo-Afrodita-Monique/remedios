@@ -1,6 +1,6 @@
 /* Mis remedios - cache simple, red primero */
-const CACHE = 'remedios-v1';
-const ARCHIVOS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
+const CACHE = 'remedios-v2';
+const ARCHIVOS = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-512-maskable.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()).catch(() => self.skipWaiting()));
