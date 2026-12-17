@@ -789,7 +789,7 @@
     tomas = Object.keys(porToma).map(function (k) { return porToma[k]; });
   }
   function bajarNube(forzar) {
-    if (forzar && !confirm('Traer de la nube y reemplazar lo de este teléfono.\n\n¿Seguir?')) return Promise.resolve(false);
+    if (forzar && !confirm('Combinar con la nube: trae los horarios y las tomas del servidor, sin borrar las de este teléfono.\n\n¿Seguir?')) return Promise.resolve(false);
     return fetch(SYNC_API + '?t=' + Date.now(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -861,6 +861,24 @@
     if (!document.hidden) { refrescar(); chequearAlarmas(); }
   });
 
+  // al abrir: se combina con la nube (los horarios del servidor manda), despues sube
+  function sincronizarArranque() {
+    if (!meds.length && !tomas.length) { bajarNube(false); return; }
+    fetch(SYNC_API + '?t=' + Date.now(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'get' })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d && d.ok && d.datos) {
+        fusionarNube(d.datos);
+        guardarLocal();
+        refrescar();
+        pintarEstadoNube('Sincronizado con la nube');
+      }
+      programarSubidaNube();
+    }).catch(function () { programarSubidaNube(); });
+  }
+
   // ---------- arranque ----------
   cargarLocal();
   $('f-primera').value = valorPrimeraPorDefecto();
@@ -869,11 +887,7 @@
   refrescar();
   ir('hoy');
 
-  if (!meds.length) {
-    bajarNube(false);
-  } else {
-    programarSubidaNube();
-  }
+  sincronizarArranque();
 
   setInterval(function () { chequearAlarmas(); }, 15000);
   setInterval(function () { refrescar(); }, 60000);
