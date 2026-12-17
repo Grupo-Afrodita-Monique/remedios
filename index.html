@@ -9,6 +9,8 @@
 <meta name="apple-mobile-web-app-title" content="Mis remedios">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
   :root{
     --bg:#f4f6f5; --card:#ffffff; --ink:#0f172a; --soft:#64748b;
@@ -117,6 +119,13 @@
         <button class="b-sec" id="btn-permiso">Activar</button>
       </div>
       <p class="nota">Con los avisos activados, la app te suena y vibra aunque estés en otra pestaña. Si además querés que suene con la app cerrada, bajá el calendario y sumalo a tu calendario del teléfono.</p>
+    </div>
+    <h2>Instalar</h2>
+    <div class="card" id="card-instalar">
+      <div class="meta" id="instalar-txt">Sumala a la pantalla de inicio y usala como una app, sin abrir el navegador.</div>
+      <div class="acciones">
+        <button class="b-ok" id="btn-instalar">📲 Instalar app</button>
+      </div>
     </div>
     <h2>Calendario</h2>
     <div class="card">
@@ -679,6 +688,34 @@
   setInterval(function () { chequearAlarmas(); }, 15000);
   setInterval(function () { refrescar(); }, 60000);
   setTimeout(chequearAlarmas, 800);
+
+  // ---------- instalar como app ----------
+  var promptInstalar = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    promptInstalar = e;
+    var c = document.getElementById('card-instalar');
+    if (c) c.classList.remove('oculto');
+  });
+  (function prepararInstalar() {
+    var boton = document.getElementById('btn-instalar');
+    var txt = document.getElementById('instalar-txt');
+    var card = document.getElementById('card-instalar');
+    if (!boton) return;
+    var standalone = false;
+    try { standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) {}
+    if (standalone) { if (card) card.classList.add('oculto'); return; }
+    var esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    if (esIOS && txt) txt.textContent = 'En iPhone: tocá Compartir y después "Agregar a pantalla de inicio".';
+    boton.onclick = function () {
+      if (promptInstalar) {
+        promptInstalar.prompt();
+        promptInstalar = null;
+        return;
+      }
+      avisar(esIOS ? 'Tocá Compartir y elegí "Agregar a pantalla de inicio"' : 'Abrí el menú del navegador y elegí "Instalar app"', 4500);
+    };
+  })();
 
   if ('serviceWorker' in navigator) {
     try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
