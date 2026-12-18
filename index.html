@@ -676,11 +676,26 @@
     var slot = proximaDe(m, ahora);
     if (slot === null) { avisar('Ese remedio ya terminó'); return; }
     if (slot > ahora) { avisar('Todavía no es la hora: la toma es a las ' + hora(slot) + ' del ' + fechaCorta(slot), 4000); return; }
+    var desfase = ahora - slot;
+    var movido = false;
+    // si la tomo a otra hora, la proxima cuenta desde la hora real de la toma
+    if (estado === 'tomado' && Math.abs(desfase) > 5 * 60000) {
+      var ini = new Date(m.inicio).getTime();
+      if (isFinite(ini)) {
+        m.inicio = new Date(ini + desfase).toISOString();
+        m.configActualizado = Date.now();
+        m.reprogramadoEn = ahora;
+        slot = slot + desfase;
+        movido = true;
+      }
+    }
     tomas.push({ id: uid(), medId: medId, slot: slot, estado: estado, registrado: new Date().toISOString() });
     guardarLocal();
     refrescar();
     cerrarAlarma();
-    avisar(estado === 'tomado' ? 'Anotado: tomado a las ' + hora(slot) : 'Anotado: salteado ' + hora(slot));
+    var msg = estado === 'tomado' ? 'Anotado: tomado a las ' + hora(slot) : 'Anotado: salteado ' + hora(slot);
+    if (movido) msg += ' · la proxima es a las ' + hora(slot + Number(m.cadaHoras) * 3600000);
+    avisar(msg, movido ? 4500 : 2600);
     programarSubidaNube();
   }
   function deshacerToma(tomaId) {
