@@ -483,7 +483,7 @@
         '<div class="meta">Cada ' + m.cadaHoras + ' h · ' + m.dias + ' día' + (Number(m.dias) === 1 ? '' : 's') + ' · ' + tomadasDe(m.id).length + ' de ' + totalTomas(m) + ' tomas hechas</div>' +
         '<div class="prox' + clase + '">' + txt + '</div>' +
         '<div class="acciones">' +
-          (x.slot <= ahora
+          (x.slot - ahora <= 3600000
             ? '<button class="b-ok" data-tomar="' + esc(m.id) + '">✅ Tomado</button>' +
               '<button class="b-sec" data-saltear="' + esc(m.id) + '">Saltar</button>'
             : '<span class="meta">Se habilita el ' + fechaCorta(x.slot) + ' a las ' + hora(x.slot) + '</span>') +
@@ -675,7 +675,12 @@
     var ahora = Date.now();
     var slot = proximaDe(m, ahora);
     if (slot === null) { avisar('Ese remedio ya terminó'); return; }
-    if (slot > ahora) { avisar('Todavía no es la hora: la toma es a las ' + hora(slot) + ' del ' + fechaCorta(slot), 4000); return; }
+    if (slot - ahora > 3600000) {
+      var faltaMin = Math.round((slot - ahora) / 60000);
+      var faltaTxt = faltaMin >= 60 ? (Math.floor(faltaMin / 60) + ' h ' + (faltaMin % 60) + ' min') : (faltaMin + ' min');
+      avisar('Faltan ' + faltaTxt + ' para la toma de las ' + hora(slot) + '. Se puede marcar desde 1 hora antes.', 5000);
+      return;
+    }
     var desfase = ahora - slot;
     var movido = false;
     // si la tomo a otra hora, la proxima cuenta desde la hora real de la toma
