@@ -280,6 +280,7 @@
   var K_CLINICA = 'remedios_clinica';
   var K_FAMILIA = 'remedios_familia';
   var K_BORRADOS = 'remedios_borrados';
+  var K_TOMAS_BORRADAS = 'remedios_tomas_borradas';
   var SYNC_API = 'https://fable-2525a21e.base44.app/functions/remediosSync';
 
   var meds = [];
@@ -287,6 +288,7 @@
   var clinica = [];
   var familia = [];
   var borrados = [];
+  var tomasBorradas = [];
   var personaSel = '';
   var consultaEditando = null;
   var alarmaActual = null;
@@ -344,6 +346,7 @@
       localStorage.setItem(K_CLINICA, JSON.stringify(clinica));
       localStorage.setItem(K_FAMILIA, JSON.stringify(familia));
       localStorage.setItem(K_BORRADOS, JSON.stringify(borrados));
+      localStorage.setItem(K_TOMAS_BORRADAS, JSON.stringify(tomasBorradas));
       return true;
     } catch (e) { avisar('No se pudo guardar en el teléfono'); return false; }
   }
@@ -353,6 +356,8 @@
     try { clinica = JSON.parse(localStorage.getItem(K_CLINICA) || '[]') || []; } catch (e) { clinica = []; }
     try { familia = JSON.parse(localStorage.getItem(K_FAMILIA) || '[]') || []; } catch (e) { familia = []; }
     try { borrados = JSON.parse(localStorage.getItem(K_BORRADOS) || '[]') || []; } catch (e) { borrados = []; }
+    try { tomasBorradas = JSON.parse(localStorage.getItem(K_TOMAS_BORRADAS) || '[]') || []; } catch (e) { tomasBorradas = []; }
+    if (!Array.isArray(tomasBorradas)) tomasBorradas = [];
     if (!Array.isArray(clinica)) clinica = [];
     if (!Array.isArray(familia)) familia = [];
     if (!Array.isArray(borrados)) borrados = [];
@@ -382,7 +387,10 @@
   }
   function proximaDe(m, ahora) {
     var slots = slotsDe(m);
+    var desde = Number(m.reprogramadoEn || 0);
     for (var i = 0; i < slots.length; i++) {
+      // si el horario se reprogramo, las tomas anteriores a ese momento no cuentan
+      if (desde && slots[i] < desde - 60000) continue;
       if (!tomaDe(m.id, slots[i])) return slots[i];
     }
     return null;
@@ -607,6 +615,7 @@
         med.dias = dias;
         med.inicio = new Date(primera).toISOString();
         med.configActualizado = Date.now();
+        med.reprogramadoEn = Date.now();
         if (fotoNueva) med.foto = fotoNueva;
         guardarLocal();
         resetForm();
@@ -680,6 +689,7 @@
     if (!t) return;
     if (!confirm('¿Deshacer la toma del ' + fechaCorta(t.slot) + ' a las ' + hora(t.slot) + '?\nVuelve a quedar pendiente.')) return;
     tomas = tomas.filter(function (x) { return x.id !== tomaId; });
+    tomasBorradas.push(String(tomaId));
     guardarLocal();
     refrescar();
     programarSubidaNube();
@@ -840,7 +850,7 @@
   }
 
   // ---------- nube ----------
-  function nubePayload() { return { meds: meds, tomas: tomas, clinica: clinica, familia: familia, borrados: borrados }; }
+  function nubePayload() { return { meds: meds, tomas: tomas, clinica: clinica, familia: familia, borrados: borrados, tomasBorradas: tomasBorradas }; }
   function programarSubidaNube() {
     if (!meds.length) return;
     clearTimeout(_nubeTimer);
@@ -856,7 +866,7 @@
       body: JSON.stringify({ action: 'set', datos: payload })
     }).then(function (r) { return r.json(); }).then(function (d) {
       if (d && d.ok && d.datos) { try { fusionarNube(d.datos); guardarLocal(); refrescar(); } catch (e) {} }
-      if (d && d.ok) { if (borrados.length) { borrados = []; guardarLocal(); } _nubeUltimo = JSON.stringify(nubePayload()); pintarEstadoNube('Guardado en la nube ' + new Date().toLocaleTimeString()); }
+      if (d && d.ok) { if (borrados.length || tomasBorradas.length) { borrados = []; tomasBorradas = []; guardarLocal(); } _nubeUltimo = JSON.stringify(nubePayload()); pintarEstadoNube('Guardado en la nube ' + new Date().toLocaleTimeString()); }
       else if (!silencioso) avisar('No se pudo guardar en la nube');
     }).catch(function () { if (!silencioso) avisar('Sin conexión'); });
   }
@@ -889,6 +899,12 @@
       if (!prev || Number(c.actualizado || 0) >= Number(prev.actualizado || 0)) porC[c.id] = c;
     });
     clinica = Object.keys(porC).map(function (k) { return porC[k]; }).filter(function (c) { return borrados.indexOf(String(c.id)) < 0; });
+    var elim = Array.isArray(datos.tomasEliminadas) ? datos.tomasEliminadas : [];
+    if (elim.length) {
+      var setElim = {};
+      elim.forEach(function (id) { setElim[String(id)] = 1; });
+      tomas = tomas.filter(function (t) { return !setElim[String(t.id)]; });
+    }
     var fNube = Array.isArray(datos.familia) ? datos.familia : [];
     fNube.forEach(function (p) { if (p && familia.indexOf(p) < 0) familia.push(p); });
   }
