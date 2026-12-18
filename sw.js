@@ -1,5 +1,5 @@
 /* Mis remedios - cache simple, red primero */
-const CACHE = 'remedios-v10';
+const CACHE = 'remedios-v11';
 const ARCHIVOS = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-512-maskable.png'];
 
 self.addEventListener('install', (e) => {
