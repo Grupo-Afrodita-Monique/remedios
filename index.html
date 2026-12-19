@@ -485,7 +485,8 @@
         '<div class="acciones">' +
           (x.slot - ahora <= 3600000
             ? '<button class="b-ok" data-tomar="' + esc(m.id) + '">✅ Tomado</button>' +
-              '<button class="b-sec" data-saltear="' + esc(m.id) + '">Saltar</button>'
+              '<button class="b-sec" data-saltear="' + esc(m.id) + '">Saltar</button>' +
+              '<button class="b-sec" data-anotar="' + esc(m.id) + '">🕐 Otra hora</button>'
             : '<span class="meta">Se habilita el ' + fechaCorta(x.slot) + ' a las ' + hora(x.slot) + '</span>') +
         '</div>' +
       '</div>';
@@ -506,6 +507,7 @@
       var hist = tomadasDe(m.id).sort(function (a, b) { return b.slot - a.slot; }).slice(0, 6).map(function (t) {
         return '<div style="display:flex;align-items:center;gap:8px">' +
           '<span style="flex:1">' + fechaCorta(t.slot) + ' ' + hora(t.slot) + ' · <b>' + (t.estado === 'tomado' ? 'tomado' : 'salteado') + '</b></span>' +
+          '<button class="b-ghost" data-editarhora="' + esc(t.id) + '" data-med="' + esc(t.medId) + '" style="padding:2px 10px;font-size:.78rem">✏️ hora</button>' +
           '<button class="b-ghost" data-deshacer="' + esc(t.id) + '" style="padding:2px 10px;font-size:.78rem">↺ deshacer</button>' +
         '</div>';
       }).join('');
@@ -1237,6 +1239,101 @@
     editar: editarMed,
     fusionar: fusionarNube
   };
+
+  // ---------- anotar o corregir la hora exacta de una toma ----------
+  function aLocalInput(ts) {
+    var d = new Date(ts);
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function modalHora(titulo, texto, valorTs, alGuardar) {
+    var prev = document.getElementById('mh-wrap');
+    if (prev) prev.parentNode.removeChild(prev);
+    var wrap = document.createElement('div');
+    wrap.id = 'mh-wrap';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:18px;';
+    wrap.innerHTML =
+      '<div style="width:100%;max-width:330px;background:#151b26;border:1px solid #2a3444;border-radius:18px;padding:18px;color:#e8eef7;font-family:inherit;">' +
+        '<div style="font-weight:800;font-size:1rem;margin-bottom:6px;">' + titulo + '</div>' +
+        '<div style="font-size:.78rem;color:#9aa7b8;margin-bottom:12px;line-height:1.35;">' + texto + '</div>' +
+        '<input id="mh-valor" type="datetime-local" value="' + aLocalInput(valorTs) + '" style="width:100%;padding:12px;border-radius:12px;border:1px solid #2a3444;background:#0e141d;color:#e8eef7;font-size:1rem;">' +
+        '<div style="display:flex;gap:9px;margin-top:14px;">' +
+          '<button id="mh-cancelar" style="flex:1;padding:13px;border-radius:13px;border:1px solid #2a3444;background:#1d2635;color:#e8eef7;font-weight:700;">Cancelar</button>' +
+          '<button id="mh-guardar" style="flex:1;padding:13px;border-radius:13px;border:none;background:#22c55e;color:#06240f;font-weight:800;">Guardar</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    var campo = document.getElementById('mh-valor');
+    document.getElementById('mh-cancelar').onclick = function () { wrap.parentNode.removeChild(wrap); };
+    document.getElementById('mh-guardar').onclick = function () {
+      var v = campo.value;
+      var ts = v ? new Date(v).getTime() : NaN;
+      if (!isFinite(ts)) { avisar('Poné una fecha y hora válidas'); return; }
+      if (ts > Date.now() + 60000) { avisar('No puede ser en el futuro'); return; }
+      wrap.parentNode.removeChild(wrap);
+      alGuardar(ts);
+    };
+    setTimeout(function () { try { campo.focus(); } catch (e) {} }, 120);
+  }
+
+  function anotarTomaHora(medId) {
+    var m = porId(medId);
+    if (!m) return;
+    modalHora('Anotar toma', 'Elegí la hora exacta en que la tomaste. La próxima dosis se cuenta desde esa hora.', Date.now(), function (ts) {
+      var slots = slotsDe(m);
+      var cerca = null, mejor = Infinity;
+      for (var i = 0; i < slots.length; i++) {
+        var d = Math.abs(slots[i] - ts);
+        if (d < mejor) { mejor = d; cerca = slots[i]; }
+      }
+      if (cerca !== null && Math.abs(ts - cerca) > 60000) {
+        var ini = new Date(m.inicio).getTime();
+        if (isFinite(ini)) {
+          m.inicio = new Date(ini + (ts - cerca)).toISOString();
+          m.configActualizado = Date.now();
+        }
+      }
+      m.reprogramadoEn = ts;
+      tomas.push({ id: uid(), medId: medId, slot: ts, estado: 'tomado', registrado: new Date().toISOString() });
+      guardarLocal();
+      refrescar();
+      programarSubidaNube();
+      avisar('Anotada a las ' + hora(ts));
+    });
+  }
+
+  function corregirHoraToma(tomaId, medId) {
+    var t = null;
+    for (var i = 0; i < tomas.length; i++) if (tomas[i].id === tomaId) t = tomas[i];
+    if (!t) return;
+    var m = porId(medId || t.medId);
+    modalHora('Corregir hora', 'Cambiá la hora de esta toma. El horario de las próximas se corre igual.', t.slot, function (ts) {
+      var desfase = ts - t.slot;
+      t.slot = ts;
+      t.registrado = new Date().toISOString();
+      if (m && desfase) {
+        var ini = new Date(m.inicio).getTime();
+        if (isFinite(ini)) {
+          m.inicio = new Date(ini + desfase).toISOString();
+          m.configActualizado = Date.now();
+          m.reprogramadoEn = ts;
+        }
+      }
+      guardarLocal();
+      refrescar();
+      programarSubidaNube();
+      avisar('Hora corregida a las ' + hora(ts));
+    });
+  }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-anotar],[data-editarhora]') : null;
+    if (!b) return;
+    e.preventDefault();
+    if (b.getAttribute('data-anotar')) { anotarTomaHora(b.getAttribute('data-anotar')); return; }
+    corregirHoraToma(b.getAttribute('data-editarhora'), b.getAttribute('data-med'));
+  });
+
 })();
 </script>
 </body>
